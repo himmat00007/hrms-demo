@@ -16,6 +16,8 @@ umask 077
 mkdir -p "$APP_DIR/openbao/file" "$APP_DIR/openbao/logs" "$APP_DIR/mongo"
 
 echo "== OpenBao"
+# The image runs as a non-root "openbao" user: hand it the data/log folders (no host sudo needed).
+docker run --rm --user root --entrypoint chown -v "$APP_DIR/openbao:/o" "$BAO_IMAGE" -R openbao:openbao /o/file /o/logs
 docker run -d --name hrms-openbao --restart unless-stopped \
   -p 127.0.0.1:8200:8200 \
   -v "$APP_DIR/deploy/openbao.hcl:/openbao/config/openbao.hcl:ro" \
