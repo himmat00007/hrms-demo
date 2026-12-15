@@ -22,7 +22,7 @@ docker run -d --name hrms-openbao --restart unless-stopped \
   -p 127.0.0.1:8200:8200 \
   -v "$APP_DIR/deploy/openbao.hcl:/openbao/config/openbao.hcl:ro" \
   -v "$APP_DIR/openbao/file:/openbao/file" -v "$APP_DIR/openbao/logs:/openbao/logs" \
-  "$BAO_IMAGE" server -config=/openbao/config/openbao.hcl >/dev/null
+  "$BAO_IMAGE" server >/dev/null   # entrypoint loads /openbao/config
 for i in $(seq 30); do bao status >/dev/null 2>&1 || [ $? -eq 2 ] && break; sleep 1; done
 
 INIT=$(bao operator init -key-shares=3 -key-threshold=2 -format=json)
