@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HRMS · Secure Employee Module (demo)</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#6b7385; --line:#e3e6ec; --accent:#2f5bea; --ok:#1f8a4c; --bad:#c23b3b; --mono: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:12px; padding:14px 24px; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; flex:1; }
+  .pill { font-size:12px; padding:2px 10px; border-radius:99px; background:#eef2ff; color:var(--accent); }
+  main { max-width:1200px; margin:0 auto; padding:20px 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+  .card h2 { font-size:14px; margin:0 0 12px; }
+  .muted { color:var(--muted); }
+  button { font:inherit; padding:7px 14px; border-radius:7px; border:1px solid var(--line); background:var(--card); cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:hover { filter:brightness(.97); }
+  input, select { font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:7px; width:100%; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; color:var(--muted); font-weight:600; }
+  td.num { font-variant-numeric:tabular-nums; text-align:right; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; }
+  .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px,1fr)); gap:10px; }
+  .login { max-width:420px; margin:60px auto; }
+  .accounts button { width:100%; text-align:left; margin-bottom:8px; }
+  .accounts small { display:block; color:var(--muted); }
+  .mono { font-family:var(--mono); font-size:12px; word-break:break-all; }
+  .err { color:var(--bad); }
+  .ok { color:var(--ok); }
+  .split { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:900px) { .split { grid-template-columns:1fr; } }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HRMS · Employee &amp; Salary module <span class="muted">(demo)</span></h1>
+  <span id="who" class="pill hidden"></span>
+  <button id="logout" class="hidden">Log out</button>
+</header>
+
+<main>
+  <!-- Login -->
+  <section id="loginView" class="card login">
+    <h2>Sign in with a demo account</h2>
+    <div class="accounts">
+      <button data-u="hr.admin" data-p="Hr@12345"><b>hr.admin</b><small>HR admin: all employees + salary, can reveal PII</small></button>
+      <button data-u="eng.manager" data-p="Mgr@12345"><b>eng.manager</b><small>Manager: Engineering team, no salary</small></button>
+      <button data-u="rohan" data-p="Emp@12345"><b>rohan</b><small>Employee: own record only</small></button>
+    </div>
+    <p id="loginErr" class="err"></p>
+  </section>
+
+  <!-- App -->
+  <section id="appView" class="hidden">
+    <div class="tabs">
+      <button data-tab="emp" class="on">Employees</button>
+      <button data-tab="add" data-hr>Add employee</button>
+      <button data-tab="audit" data-hr>Audit log</button>
+      <button data-tab="db">What the database sees</button>
+    </div>
+
+    <div id="tab-emp">
+      <div class="card">
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <input id="searchCode" placeholder="Find by employee code, e.g. EMP003" style="max-width:320px" />
+          <button id="searchBtn">Search</button>
+          <button id="clearBtn">Show all</button>
+        </div>
+        <table>
+          <thead><tr id="empHead"></tr></thead>
+          <tbody id="empBody"></tbody>
+        </table>
+        <p id="empMsg" class="muted"></p>
+      </div>
+    </div>
+
+    <div id="tab-add" class="hidden">
+      <form id="addForm" class="card">
+        <h2>New employee <span class="muted">(encrypted before it reaches MongoDB)</span></h2>
+        <div class="grid">
+          <label>Emp code<input name="empCode" required /></label>
+          <label>Name<input name="name" required /></label>
+          <label>Email<input name="email" type="email" required /></label>
+          <label>Department<select name="department"><option>Engineering</option><option>Sales</option><option>HR</option></select></label>
+          <label>Designation<input name="designation" /></label>
+          <label>Phone<input name="phone" /></label>
+          <label>PAN<input name="pan" /></label>
+          <label>Bank account<input name="bankAccount" /></label>
+          <label>Address<input name="address" /></label>
+          <label>Basic (₹/month)<input name="basic" type="number" min="0" /></label>
+          <label>HRA<input name="hra" type="number" min="0" /></label>
+          <label>Allowances<input name="allowances" type="number" min="0" /></label>
+          <label>Deductions<input name="deductions" type="number" min="0" /></label>
+        </div>
+        <p><button class="primary">Save</button> <span id="addMsg"></span></p>
+      </form>
+    </div>
+
+    <div id="tab-audit" class="hidden">
+      <div class="card">
+        <h2>Audit log <span id="chain"></span></h2>
+        <table><thead><tr><th>#</th><th>When</th><th>Who</th><th>Action</th><th>Target</th></tr></thead><tbody id="auditBody"></tbody></table>
+      </div>
+    </div>
+
+    <div id="tab-db" class="hidden">
+      <div class="split">
+        <div class="card">
+          <h2>What the app shows <span class="muted">(you, with keys + role check)</span></h2>
+          <div id="dbApp"></div>
+        </div>
+        <div class="card">
+          <h2>Raw MongoDB document <span class="muted">(DBA / backup / dump)</span></h2>
+          <div id="dbRaw"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const inr = (n) => n == null ? '—' : '₹' + Number(n).toLocaleString('en-IN');
+let session = null;
+let list = [];
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.token } : {}) },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 401 && session) { logout(); throw new Error('Session expired'); }
+  if (!res.ok) throw new Error(body.error || res.statusText);
+  return body;
+}
+
+// ---- login ----
+document.querySelectorAll('.accounts button').forEach((b) => b.onclick = async () => {
+  try {
+    session = await api('/api/login', { method: 'POST', body: JSON.stringify({ username: b.dataset.u, password: b.dataset.p }) });
+    $('#loginErr').textContent = '';
+    start();
+  } catch (e) { $('#loginErr').textContent = e.message; }
+});
+
+function logout() { session = null; $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); $('#who').classList.add('hidden'); $('#logout').classList.add('hidden'); }
+$('#logout').onclick = logout;
+
+function start() {
+  $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
+  $('#who').textContent = `${session.username} · ${session.role}`; $('#who').classList.remove('hidden'); $('#logout').classList.remove('hidden');
+  document.querySelectorAll('[data-hr]').forEach((b) => b.classList.toggle('hidden', session.role !== 'hr_admin'));
+  showTab('emp'); loadEmployees();
+}
+
+// ---- tabs ----
+function showTab(t) {
+  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  ['emp', 'add', 'audit', 'db'].forEach((x) => $('#tab-' + x).classList.toggle('hidden', x !== t));
+  if (t === 'audit') loadAudit();
+  if (t === 'db') loadDbView();
+}
+document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+
+// ---- employees ----
+async function loadEmployees() {
+  try { list = await api('/api/employees'); render(list); } catch (e) { $('#empMsg').textContent = e.message; }
+}
+$('#searchBtn').onclick = async () => {
+  try { render([await api('/api/search?code=' + encodeURIComponent($('#searchCode').value))]); }
+  catch (e) { render([]); $('#empMsg').textContent = e.message; }
+};
+$('#clearBtn').onclick = () => { $('#searchCode').value = ''; loadEmployees(); };
+
+function render(rows) {
+  const withSalary = rows.some((r) => r.salary);
+  const withPii = rows.some((r) => 'pan' in r);
+  const cols = ['Code', 'Name', 'Designation', 'Dept'];
+  if (withPii) cols.push('Email', 'Phone', 'PAN', 'Bank A/c');
+  if (withSalary) cols.push('Basic', 'Net / month', 'CTC');
+  if (session.role === 'hr_admin') cols.push('');
+  $('#empHead').replaceChildren(...cols.map((c) => el('th', c)));
+  $('#empBody').replaceChildren(...rows.map((r) => {
+    const tr = el('tr');
+    const cells = [r.empCode, r.name, r.designation, r.department];
+    if (withPii) cells.push(r.email, r.phone, r.pan, r.bankAccount);
+    cells.forEach((c, i) => tr.append(el('td', c ?? '—', i >= 5 && i <= 7 ? 'mono' : '')));
+    if (withSalary) [r.salary?.basic, r.salary?.monthlyNet, r.salary?.ctc].forEach((n) => tr.append(el('td', inr(n), 'num')));
+    if (session.role === 'hr_admin') {
+      const td = el('td'); const b = el('button', 'Reveal');
+      b.onclick = async () => {
+        const v = await api('/api/reveal?id=' + r.id);
+        Object.assign(r, v); render(rows);
+      };
+      td.append(b); tr.append(td);
+    }
+    return tr;
+  }));
+  $('#empMsg').textContent = rows.length ? `${rows.length} record(s) visible to ${session.role}` : 'No records';
+}
+
+// ---- add ----
+$('#addForm').onsubmit = async (ev) => {
+  ev.preventDefault();
+  try {
+    await api('/api/employees', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(ev.target))) });
+    $('#addMsg').textContent = 'Saved (encrypted).'; $('#addMsg').className = 'ok'; ev.target.reset(); loadEmployees();
+  } catch (e) { $('#addMsg').textContent = e.message; $('#addMsg').className = 'err'; }
+};
+
+// ---- audit ----
+async function loadAudit() {
+  const { chain, rows } = await api('/api/audit');
+  $('#chain').textContent = chain.ok ? `✓ chain intact (${chain.entries} entries)` : `✗ tampered at entry ${chain.brokenAt}`;
+  $('#chain').className = chain.ok ? 'ok' : 'err';
+  $('#auditBody').replaceChildren(...rows.map((r) => {
+    const tr = el('tr'); [r.seq, new Date(r.at).toLocaleString(), r.actor, r.action, r.target ?? ''].forEach((c) => tr.append(el('td', c))); return tr;
+  }));
+}
+
+// ---- side-by-side DB view ----
+async function loadDbView() {
+  const raw = await api('/api/raw');
+  const mine = list[0];
+  const doc = mine ? raw.find((d) => d._id === mine.id) : raw[0];
+  $('#dbApp').replaceChildren(el('pre', mine ? JSON.stringify(mine, null, 2) : 'Nothing visible for your role', 'mono'));
+  $('#dbRaw').replaceChildren(el('pre', JSON.stringify(doc, null, 2), 'mono'));
+}
+</script>
+</body>
+</html>

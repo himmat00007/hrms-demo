@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+keys/
+data/
+openbao/
+mongo/
+*secrets*.txt
+.DS_Store

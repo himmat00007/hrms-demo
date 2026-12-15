@@ -1,0 +1,24 @@
+{
+  "name": "hrms-secure-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Demo HRMS employee/salary module with field-level envelope encryption",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "db": "node scripts/local-mongo.js",
+    "seed": "node scripts/seed.js",
+    "start": "node src/server.js",
+    "attacker-view": "node scripts/attacker-view.js",
+    "tamper-test": "node scripts/tamper-test.js",
+    "rotate-key": "node scripts/rotate-key.js"
+  },
+  "dependencies": {
+    "mongodb": "^7.10.0"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.0.0"
+  }
+}
