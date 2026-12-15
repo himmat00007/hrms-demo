@@ -4,7 +4,7 @@ ui            = true
 disable_mlock = true
 
 storage "raft" {          # OpenBao's integrated storage (the old "file" backend was removed)
-  path    = "/openbao/file"
+  path    = "/openbao/data"
   node_id = "hrms-1"
 }
 
@@ -15,3 +15,10 @@ listener "tcp" {
 
 api_addr     = "http://127.0.0.1:8200"
 cluster_addr = "http://127.0.0.1:8201"
+
+# Every request to the key service (who, which key, when) is logged. Must be declared here, not via API.
+audit "file" "hrms-audit-log" {
+  options {
+    file_path = "/openbao/logs/audit.log"
+  }
+}

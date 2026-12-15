@@ -13,25 +13,26 @@ json() { python3 -c "import sys,json;d=json.load(sys.stdin);print($1)"; }
 
 [ -e "$APP_DIR/.env" ] && { echo ".env already exists: refusing to re-initialise"; exit 1; }
 umask 077
-mkdir -p "$APP_DIR/openbao/file" "$APP_DIR/openbao/logs" "$APP_DIR/mongo"
+mkdir -p "$APP_DIR/openbao/data" "$APP_DIR/openbao/logs" "$APP_DIR/mongo"
 
 echo "== OpenBao"
 # The image runs as a non-root "openbao" user: hand it the data/log folders (no host sudo needed).
-docker run --rm --user root --entrypoint chown -v "$APP_DIR/openbao:/o" "$BAO_IMAGE" -R openbao:openbao /o/file /o/logs
+docker run --rm --user root --entrypoint chown -v "$APP_DIR/openbao:/o" "$BAO_IMAGE" -R openbao:openbao /o/data /o/logs
 docker run -d --name hrms-openbao --restart unless-stopped \
   -p 127.0.0.1:8200:8200 \
   -v "$APP_DIR/deploy/openbao.hcl:/openbao/config/openbao.hcl:ro" \
-  -v "$APP_DIR/openbao/file:/openbao/file" -v "$APP_DIR/openbao/logs:/openbao/logs" \
+  -v "$APP_DIR/openbao/data:/openbao/data" -v "$APP_DIR/openbao/logs:/openbao/logs" \
   "$BAO_IMAGE" server >/dev/null   # entrypoint loads /openbao/config
 for i in $(seq 30); do bao status >/dev/null 2>&1 || [ $? -eq 2 ] && break; sleep 1; done
 
 INIT=$(bao operator init -key-shares=3 -key-threshold=2 -format=json)
 S1=$(echo "$INIT" | json 'd["unseal_keys_b64"][0]'); S2=$(echo "$INIT" | json 'd["unseal_keys_b64"][1]'); S3=$(echo "$INIT" | json 'd["unseal_keys_b64"][2]')
 ROOT=$(echo "$INIT" | json 'd["root_token"]')
+# Save the shares right away so a later failure can't lose them.
+printf 'Unseal shares (setup in progress)\n%s\n%s\n%s\nInitial root token: %s\n' "$S1" "$S2" "$S3" "$ROOT" > "$SECRETS"
 bao operator unseal "$S1" >/dev/null; bao operator unseal "$S2" >/dev/null
 
 export BAO_TOKEN="$ROOT"
-bao audit enable file file_path=/openbao/logs/audit.log >/dev/null
 bao secrets enable transit >/dev/null
 bao write -f transit/keys/hrms-kek type=aes256-gcm96 derived=true exportable=false allow_plaintext_backup=false >/dev/null
 bao write -f transit/keys/hrms-index type=aes256-gcm96 exportable=false >/dev/null
